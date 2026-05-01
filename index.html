@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Wumpus World Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg-gradient: linear-gradient(180deg, #f2f5f8 0%, #dfe7ef 100%);
+    --panel: rgba(255, 255, 255, 0.95);
+    --panel-border: rgba(148, 163, 184, 0.35);
+    --accent: #2563eb;
+    --accent2: #ef4444;
+    --safe: #10b981;
+    --danger: #ef4444;
+    --unknown: rgba(203, 213, 225, 0.75);
+    --visited: rgba(226, 232, 240, 0.95);
+    --wumpus-color: #ef4444;
+    --pit-color: #7c3aed;
+    --agent-color: #2563eb;
+    --gold-color: #c2410c;
+    --text: #0f172a;
+    --dim: #475569;
+    --glass-shadow: 0 6px 16px rgba(100, 116, 139, 0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-gradient);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    padding-bottom: 20px;
+  }
+  header {
+    text-align:center;
+    padding: 22px 16px 14px;
+    border-bottom: 1px solid var(--panel-border);
+    background: rgba(255, 255, 255, 0.95);
+    position: relative;
+  }
+  header h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: clamp(1.8rem, 4vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  header p {
+    color: var(--accent);
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    font-weight: 500;
+    text-transform: uppercase;
+  }
+
+  .main-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(420px, 1fr) 240px;
+    gap: 18px;
+    padding: 22px;
+    max-width: 1400px;
+    margin: 0 auto;
+    min-height: calc(100vh - 100px);
+    align-items: start;
+  }
+  @media (max-width: 1000px) {
+    .main-layout { 
+      grid-template-columns: 1fr;
+     }
+    .left-panel, .right-panel { 
+      display: flex; 
+      flex-direction: column; 
+      gap: 16px; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 16px;
+    box-shadow: var(--glass-shadow);
+    overflow: hidden;
+    transition: box-shadow 0.2s ease;
+  }
+  .panel:hover {
+    box-shadow: var(--glass-shadow);
+  }
+  .panel-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.82rem;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--panel-border);
+    background: rgba(248, 250, 252, 0.95);
+    text-transform: uppercase;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .panel-body { padding: 14px 16px; }
+
+  /* GRID SETUP */
+  .setup-row { 
+    display:flex; 
+    align-items:center; 
+    gap:12px; 
+    margin-bottom:12px; 
+  }
+  .setup-row label { 
+    font-size:0.9rem; 
+    color:var(--text); 
+    min-width:65px; 
+    font-weight: 500; 
+  }
+  .setup-row input[type=number] {
+    background: rgba(226, 232, 240, 0.9); 
+    border: 1px solid var(--panel-border);
+    color: var(--text); 
+    font-family: 'Source Code Pro', monospace;
+    font-size: 0.9rem; 
+    padding: 6px 10px; 
+    width: 65px; 
+    border-radius: 6px;
+    outline: none; 
+    transition: border-color 0.2s ease;
+  }
+  .setup-row input:focus { border-color: var(--accent); }
+  .setup-row input[type=range] {
+    flex:1; 
+    -webkit-appearance: none; 
+    background: transparent;
+  }
+  .setup-row input[type=range]::-webkit-slider-runnable-track {
+    width: 100%; 
+    height: 6px; 
+    cursor: pointer;
+    background: rgba(148, 163, 184, 0.35); 
+    border-radius: 4px; 
+    border: 1px solid var(--panel-border);
+  }
+  .setup-row input[type=range]::-webkit-slider-thumb {
+    border: 2px solid var(--accent); 
+    height: 16px; 
+    width: 16px; 
+    border-radius: 50%;
+    background: #fff; 
+    cursor: pointer; 
+    -webkit-appearance: none; 
+    margin-top: -6px;
+  }
+  .val-label { 
+    font-size:0.85rem; 
+    color:var(--accent); 
+    min-width:35px; 
+    text-align:right; 
+    font-weight: 700; }
+
+  /* BUTTONS */
+  .btn {
+    font-family: 'Inter', sans-serif; font-size: 0.75rem; 
+    font-weight: 700;
+    letter-spacing: 0.08em; 
+    text-transform: uppercase;
+    border-radius: 8px; 
+    cursor: pointer;
+    padding: 10px 18px; 
+    transition: background 0.2s ease, transform 0.2s ease;
+    display: inline-flex; 
+    align-items: center; 
+    justify-content: center; 
+    gap: 6px;
+  }
+  .btn-primary {
+    background: var(--accent); color: #fff;
+    border: 1px solid transparent;
+  }
+  .btn-primary:hover {
+    background: #1d4ed8;
+    transform: translateY(-1px);
+  }
+  .btn-secondary {
+    background: var(--accent2); 
+    color: #fff;
+    border: 1px solid transparent;
+  }
+  .btn-secondary:hover {
+    background: #dc2626;
+    transform: translateY(-1px);
+  }
+  .btn-sm { 
+    padding: 8px 14px; 
+    font-size: 0.7rem; 
+  }
+  .btn:disabled { 
+    opacity: 0.55; 
+    cursor: not-allowed; 
+    pointer-events: none; 
+  }
+  .btn-group { display:flex; 
+    gap:10px; 
+    flex-wrap:wrap; 
+    margin-top:16px; }
+
+  /* LEGEND */
+  .legend-item { display:flex; align-items:center; gap:10px; margin-bottom:10px; font-size:0.8rem; font-weight: 300; }
+  .legend-box { width:18px; height:18px; border-radius:4px; flex-shrink:0; border:1px solid rgba(148, 163, 184, 0.5); }
+  .l-safe { background: rgba(16, 185, 129, 0.18); border-color: var(--safe); }
+  .l-unknown { background: var(--unknown); }
+  .l-visited { background: var(--visited); border-color: rgba(148, 163, 184, 0.5); }
+  .l-danger { background: rgba(239, 68, 68, 0.18); border-color: var(--danger); }
+  .l-agent { background: rgba(37, 99, 235, 0.18); border-color: var(--accent); }
+  .l-wumpus { background: rgba(239, 68, 68, 0.18); border-color: var(--wumpus-color); }
+  .l-pit { background: rgba(124, 58, 237, 0.18); border-color: var(--pit-color); }
+  .l-gold { background: rgba(194, 65, 12, 0.18); border-color: var(--gold-color); }
+
+  .cell-label {
+    font-family: 'Source Code Pro', monospace; font-size: clamp(0.5rem, 1vw, 0.7rem);
+    color: var(--dim); position: absolute; top: 4px; left: 6px; opacity: 0.8;
+  }
+  .cell-icons { display:flex; flex-wrap:wrap; gap:2px; justify-content:center; font-size: clamp(1rem, 2.5vw, 1.6rem); line-height:1; }
+  .cell-percepts { position:absolute; bottom:2px; font-size: clamp(0.4rem, 1vw, 0.6rem); color: var(--text); text-align:center; width:100%; padding:0 2px; }
+
+  /* METRICS */
+  .metric { margin-bottom:14px; }
+  .metric-label { font-size:0.75rem; color:var(--dim); margin-bottom:4px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
+  .metric-value {
+    font-family:'Space Grotesk',sans-serif; font-size:1.8rem;
+    color: var(--text); font-weight:700;
+  }
+  .metric-value.sm { font-size:1.1rem; }
+
+  .percept-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .tag {
+    font-size:0.65rem; padding:4px 10px; border-radius:12px;
+    border:1px solid transparent; font-family:'Space Grotesk',sans-serif; letter-spacing:0.05em;
+    background: rgba(241, 245, 249, 0.9); font-weight: 700;
+  }
+  .tag-breeze { color:#2563eb; border-color:#2563eb; background:rgba(37, 99, 235, 0.12); }
+  .tag-stench { color:#ef4444; border-color:#ef4444; background:rgba(239, 68, 68, 0.12); }
+  .tag-glitter { color:#c2410c; border-color:#c2410c; background:rgba(194, 65, 12, 0.12); }
+  .tag-none { color:var(--dim); border-color:var(--panel-border); background:rgba(241, 245, 249, 0.9); }
+
+  /* STATUS BAR */
+  .status-bar {
+    font-size: 0.85rem; padding: 12px 16px;
+    border: 1px solid var(--panel-border); border-radius: 12px;
+    background: var(--panel); display:flex; align-items:center; gap:12px; box-shadow: var(--glass-shadow); font-family: 'Inter', sans-serif;
+  }
+  .status-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .status-dot.ok { background:var(--safe); }
+  .status-dot.warn { background:var(--accent2); }
+  .status-dot.dead { background:var(--danger); }
+  @keyframes pulse { 0%,100%{transform:scale(1); opacity:1;} 50%{transform:scale(1.05); opacity:0.8;} }
+
+  /* KB LOG */
+  #kb-log {
+    max-height: 220px; overflow-y:auto; padding-right: 4px;
+    font-family: 'Source Code Pro', monospace; font-size: 0.75rem; line-height:1.6;
+    color: var(--dim);
+  }
+  #kb-log::-webkit-scrollbar { width:6px; }
+  #kb-log::-webkit-scrollbar-track { background: rgba(241, 245, 249, 0.8); border-radius: 3px; }
+  #kb-log::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 3px; }
+  #kb-log::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+  .log-entry { padding:4px 0; border-bottom:1px solid rgba(148, 163, 184, 0.25); }
+  .log-tell { color: #10b981; }
+  .log-ask { color: #2563eb; }
+  .log-infer { color: #c2410c; }
+  .log-danger { color: #ef4444; }
+  .log-win { color: #c2410c; font-weight: bold; }
+
+  /* MAIN GRID AREA */
+  .grid-area { display:flex; flex-direction:column; align-items:center; gap:16px; }
+  #grid-container {
+    display: grid; gap: 8px; padding: 16px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border); border-radius: 16px;
+    width: 100%; max-width: 650px;
+  }
+
+  .cell {
+    aspect-ratio: 1; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.35);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; cursor: default;
+    transition: border-color 0.2s ease, background 0.2s ease;
+    overflow: hidden; min-width: 45px; min-height: 45px;
+    font-size: clamp(0.75rem, 1.5vw, 1rem);
+    background: var(--unknown);
+  }
+  .cell:hover { border-color: var(--accent); }
+  .cell.visited { background: var(--visited); border-color: rgba(148, 163, 184, 0.5); }
+  .cell.safe {
+    background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.4);
+  }
+  .cell.danger {
+    background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4);
+  }
+  .cell.agent-here {
+    background: rgba(37, 99, 235, 0.12); border-color: var(--accent);
+  }
+  .cell.start-cell { border-color: rgba(148, 163, 184, 0.5); }
+
+  .cell-label {
+    font-family: 'Source Code Pro', monospace; font-size: clamp(0.5rem, 1vw, 0.7rem);
+    color: var(--dim); position: absolute; top: 4px; left: 6px; opacity: 0.7;
+  }
+  .cell-icons { display:flex; flex-wrap:wrap; gap:2px; justify-content:center; font-size: clamp(1rem, 2.5vw, 1.6rem); line-height:1; }
+  .cell-percepts { position:absolute; bottom:2px; font-size: clamp(0.4rem, 1vw, 0.6rem); color: var(--text); text-align:center; width:100%; padding:0 2px; }
+
+  /* METRICS */
+  .metric { margin-bottom:14px; }
+  .metric-label { font-size:0.75rem; color:var(--dim); margin-bottom:4px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
+  .metric-value {
+    font-family:'Space Grotesk',sans-serif; font-size:1.8rem;
+    color: var(--text); font-weight:700;
+  }
+  .metric-value.sm { font-size:1.1rem; }
+
+  .percept-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .tag {
+    font-size:0.65rem; padding:4px 10px; border-radius:12px;
+    border:1px solid transparent; font-family:'Space Grotesk',sans-serif; letter-spacing:0.05em;
+    background: rgba(241, 245, 249, 0.9); font-weight: 700;
+  }
+  .tag-breeze { color:#2563eb; border-color:#2563eb; background:rgba(37, 99, 235, 0.12); }
+  .tag-stench { color:#ef4444; border-color:#ef4444; background:rgba(239, 68, 68, 0.12); }
+  .tag-glitter { color:#c2410c; border-color:#c2410c; background:rgba(194, 65, 12, 0.12); }
+  .tag-none { color:var(--dim); border-color:var(--panel-border); background:rgba(241, 245, 249, 0.9); }
+
+  /* STATUS BAR */
+  .status-bar {
+    font-size: 0.85rem; padding: 12px 16px;
+    border: 1px solid var(--panel-border); border-radius: 12px;
+    background: var(--panel); display:flex; align-items:center; gap:12px; font-family: 'Inter', sans-serif;
+  }
+  .status-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .status-dot.ok { background:var(--safe); }
+  .status-dot.warn { background:var(--accent2); }
+  .status-dot.dead { background:var(--danger); }
+  @keyframes pulse { 0%,100%{transform:scale(1); opacity:1;} 50%{transform:scale(1.05); opacity:0.8;} }
+
+  /* KB LOG */
+  #kb-log {
+    max-height: 220px; overflow-y:auto; padding-right: 4px;
+    font-family: 'Source Code Pro', monospace; font-size: 0.75rem; line-height:1.6;
+    color: var(--dim);
+  }
+  #kb-log::-webkit-scrollbar { width:6px; }
+  #kb-log::-webkit-scrollbar-track { background: rgba(241, 245, 249, 0.8); border-radius: 3px; }
+  #kb-log::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 3px; }
+  #kb-log::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+  .log-entry { padding:4px 0; border-bottom:1px solid rgba(148, 163, 184, 0.25); }
+  .log-tell { color: #10b981; }
+  .log-ask { color: #2563eb; }
+  .log-infer { color: #c2410c; }
+  .log-danger { color: #ef4444; }
+  .log-win { color: #c2410c; font-weight: bold; }
+
+  /* INFERENCE LOG */
+  #inference-log {
+    max-height:160px; overflow-y:auto; padding-right: 4px;
+    font-family: 'Source Code Pro', monospace; font-size:0.7rem; line-height:1.6; color:var(--dim);
+  }
+  #inference-log::-webkit-scrollbar { width:6px; }
+  #inference-log::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 3px; }
+  #inference-log::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+
+  /* CNF display */
+  .cnf-clause { color: #00ff88; font-family: 'Source Code Pro', monospace; font-size:0.75rem; padding: 2px 0; }
+  .cnf-resolve { color: var(--accent); font-size:0.75rem; }
+
+  /* Auto-play speed */
+  .speed-label { font-size:0.85rem; color:var(--text); font-weight: 500; }
+  #speed-val { color:var(--accent); }
+
+  /* Win/Lose overlay */
+  #overlay {
+    display:none; position:fixed; top:0;left:0;right:0;bottom:0;
+    background: rgba(11, 15, 25, 0.85); backdrop-filter: blur(12px); z-index:1000;
+    align-items:center; justify-content:center; flex-direction:column; gap:24px;
+    animation: fadeIn 0.4s ease forwards;
+  }
+  @keyframes fadeIn { from{opacity:0; backdrop-filter: blur(0px);} to{opacity:1; backdrop-filter: blur(12px);} }
+  #overlay.show { display:flex; }
+  #overlay h2 { font-family:'Space Grotesk',sans-serif; font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight:900; margin:0; text-align: center; }
+  #overlay.win h2 { color:var(--gold-color); text-shadow:0 0 40px rgba(255,215,0,0.6); }
+  #overlay.lose h2 { color:var(--danger); text-shadow:0 0 40px rgba(255,34,68,0.6); }
+  #overlay p { color:#fff; font-size:1.2rem; font-weight:300; text-align: center; }
+
+  .separator { height:1px; background:var(--panel-border); margin: 12px 0; }
+  .small-title { font-size:0.7rem; color:var(--dim); letter-spacing:0.15em; text-transform:uppercase; margin-bottom:8px; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⟨ WUMPUS WORLD ⟩</h1>
+  <p>Knowledge-Based Agent · Propositional Logic · Resolution Refutation</p>
+</header>
+
+<div class="main-layout">
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <!-- Setup -->
+    <div class="panel" style="margin-bottom:10px">
+      <div class="panel-title">⚙ Environment Setup</div>
+      <div class="panel-body">
+        <div class="setup-row">
+          <label>Rows</label>
+          <input type="number" id="rows-input" value="4" min="3" max="8"/>
+        </div>
+        <div class="setup-row">
+          <label>Cols</label>
+          <input type="number" id="cols-input" value="4" min="3" max="8"/>
+        </div>
+        <div class="setup-row">
+          <label>Pits %</label>
+          <input type="range" id="pit-density" min="10" max="40" value="20"/>
+          <span class="val-label" id="pit-val">20%</span>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="initGame()">⟳ NEW GAME</button>
+          <button class="btn btn-secondary btn-sm" id="step-btn" onclick="agentStep()" disabled>STEP</button>
+          <button class="btn btn-sm" id="auto-btn" onclick="toggleAuto()" style="color:#888;border-color:#444;" disabled>AUTO</button>
+        </div>
+        <div class="setup-row" style="margin-top:8px;">
+          <label class="speed-label">Speed</label>
+          <input type="range" id="speed-range" min="1" max="10" value="5"/>
+          <span class="val-label" id="speed-val">5</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="panel" style="margin-bottom:10px">
+      <div class="panel-title">◈ Legend</div>
+      <div class="panel-body">
+        <div class="legend-item"><div class="legend-box l-agent"></div>Agent (🤖)</div>
+        <div class="legend-item"><div class="legend-box l-safe"></div>KB-Safe (✓)</div>
+        <div class="legend-item"><div class="legend-box l-visited"></div>Visited</div>
+        <div class="legend-item"><div class="legend-box l-unknown"></div>Unknown</div>
+        <div class="legend-item"><div class="legend-box l-danger"></div>Confirmed Hazard</div>
+        <div class="legend-item"><div class="legend-box l-wumpus"></div>Wumpus (💀)</div>
+        <div class="legend-item"><div class="legend-box l-pit"></div>Pit (🕳)</div>
+        <div class="legend-item"><div class="legend-box l-gold"></div>Gold (🏆)</div>
+      </div>
+    </div>
+
+    <!-- KB Log -->
+    <div class="panel">
+      <div class="panel-title">📚 Knowledge Base Log</div>
+      <div class="panel-body" style="padding-bottom:0">
+        <div id="kb-log"></div>
+      </div>
+      <div style="padding:6px 12px;">
+        <button class="btn btn-sm" style="color:#444;border-color:#333;font-size:0.55rem" onclick="document.getElementById('kb-log').innerHTML=''">CLEAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: GRID -->
+  <div class="grid-area">
+    <div id="grid-container"></div>
+    <div class="status-bar panel" style="width:100%;max-width:600px;">
+      <div class="status-dot ok" id="status-dot"></div>
+      <span id="status-text" style="flex:1">Initialize a new game to begin.</span>
+    </div>
+    <!-- Inference detail -->
+    <div class="panel" style="width:100%;max-width:600px;">
+      <div class="panel-title">🔍 Resolution Refutation Engine</div>
+      <div class="panel-body" style="padding-bottom:4px;">
+        <div id="inference-log"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <!-- Metrics -->
+    <div class="panel" style="margin-bottom:10px">
+      <div class="panel-title">📊 Real-Time Metrics</div>
+      <div class="panel-body">
+        <div class="metric">
+          <div class="metric-label">Inference Steps</div>
+          <div class="metric-value" id="m-infer">0</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Cells Visited</div>
+          <div class="metric-value sm" id="m-visited">0</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Safe Cells Found</div>
+          <div class="metric-value sm" id="m-safe">0</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Moves Taken</div>
+          <div class="metric-value sm" id="m-moves">0</div>
+        </div>
+        <div class="separator"></div>
+        <div class="metric">
+          <div class="metric-label">Current Percepts</div>
+          <div class="percept-tags" id="m-percepts">
+            <span class="tag tag-none">NONE</span>
+          </div>
+        </div>
+        <div class="separator"></div>
+        <div class="metric">
+          <div class="metric-label">Agent Position</div>
+          <div class="metric-value sm" id="m-pos">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Agent Score</div>
+          <div class="metric-value sm" id="m-score">0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KB State -->
+    <div class="panel" style="margin-bottom:10px">
+      <div class="panel-title">🧠 Propositional KB State</div>
+      <div class="panel-body">
+        <div class="small-title">Known Safe</div>
+        <div id="kb-safe-list" style="font-size:0.65rem;color:var(--safe);min-height:20px;margin-bottom:6px">—</div>
+        <div class="small-title">Known Pits</div>
+        <div id="kb-pit-list" style="font-size:0.65rem;color:#8800ff;min-height:20px;margin-bottom:6px">—</div>
+        <div class="small-title">Known Wumpus</div>
+        <div id="kb-wumpus-list" style="font-size:0.65rem;color:var(--wumpus-color);min-height:20px">—</div>
+      </div>
+    </div>
+
+    <!-- CNF Clauses -->
+    <div class="panel">
+      <div class="panel-title">📐 Active CNF Clauses</div>
+      <div class="panel-body" style="padding-bottom:0">
+        <div id="cnf-display" style="max-height:150px;overflow-y:auto;font-size:0.58rem;color:#3a8060;line-height:1.8"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Win/Lose overlay -->
+<div id="overlay">
+  <h2 id="overlay-title">YOU WIN!</h2>
+  <p id="overlay-msg"></p>
+  <button class="btn btn-primary" onclick="closeOverlay()">PLAY AGAIN</button>
+</div>
+
+<script>
+// STATE
+
+let G = {
+  rows:4, cols:4, cells:[],
+  agent:{r:0,c:0}, gold:{r:-1,c:-1},
+  wumpus:{r:-1,c:-1}, alive:true, hasGold:false,
+  score:0, moves:0, gameActive:false,
+  pitDensity:0.2
+};
+let KB = {
+  safeSet: new Set(),   // "r,c"
+  pitSet: new Set(),    // confirmed pits
+  wumpusCell: null,     // confirmed wumpus cell or null
+  breezeSet: new Set(), // cells where breeze felt
+  stenchSet: new Set(), // cells where stench felt
+  visitedSet: new Set(),
+  clauses: [],          // CNF clauses for resolution
+  inferenceSteps: 0
+};
+let autoInterval = null;
+let autoRunning = false;
+
+// INIT GAME
+
+function initGame() {
+  clearAuto();
+  G.rows = parseInt(document.getElementById('rows-input').value) || 4;
+  G.cols = parseInt(document.getElementById('cols-input').value) || 4;
+  G.rows = Math.min(8, Math.max(3, G.rows));
+  G.cols = Math.min(8, Math.max(3, G.cols));
+  G.pitDensity = parseInt(document.getElementById('pit-density').value)/100;
+
+  G.cells = Array.from({length:G.rows}, (_,r) => Array.from({length:G.cols}, (_,c) => ({
+    r, c,
+    hasPit: false, hasWumpus: false, hasGold: false,
+    breeze: false, stench: false,
+  })));
+
+  G.agent = {r:G.rows-1, c:0}; // bottom-left = (rows-1, 0)
+  G.alive = true; G.hasGold = false; G.score = 0; G.moves = 0;
+  G.gameActive = true;
+
+  // Place Wumpus (not at start)
+  let placed = false;
+  while(!placed){
+    let wr = Math.floor(Math.random()*G.rows);
+    let wc = Math.floor(Math.random()*G.cols);
+    if(!(wr===G.agent.r && wc===G.agent.c)){
+      G.cells[wr][wc].hasWumpus = true;
+      G.wumpus = {r:wr,c:wc}; placed=true;
+    }
+  }
+  // Place Gold (not at start, not wumpus)
+  placed = false;
+  while(!placed){
+    let gr = Math.floor(Math.random()*G.rows);
+    let gc = Math.floor(Math.random()*G.cols);
+    if(!(gr===G.agent.r && gc===G.agent.c) && !(gr===G.wumpus.r && gc===G.wumpus.c)){
+      G.cells[gr][gc].hasGold = true;
+      G.gold = {r:gr,c:gc}; placed=true;
+    }
+  }
+  // Place Pits
+  for(let r=0;r<G.rows;r++) for(let c=0;c<G.cols;c++){
+    if(!(r===G.agent.r&&c===G.agent.c) && !G.cells[r][c].hasWumpus && !G.cells[r][c].hasGold){
+      if(Math.random()<G.pitDensity) G.cells[r][c].hasPit = true;
+    }
+  }
+  // Compute percepts
+  for(let r=0;r<G.rows;r++) for(let c=0;c<G.cols;c++){
+    neighbors(r,c).forEach(([nr,nc])=>{
+      if(G.cells[nr][nc].hasPit) G.cells[r][c].breeze = true;
+      if(G.cells[nr][nc].hasWumpus) G.cells[r][c].stench = true;
+    });
+  }
+
+  // Reset KB
+  KB = {
+    safeSet: new Set(), pitSet: new Set(), wumpusCell: null,
+    breezeSet: new Set(), stenchSet: new Set(),
+    visitedSet: new Set(), clauses: [], inferenceSteps: 0
+  };
+
+  // Agent start is always safe
+  let startKey = key(G.agent.r, G.agent.c);
+  KB.safeSet.add(startKey);
+  KB.visitedSet.add(startKey);
+  tellKB(`INIT: Cell (${G.agent.r},${G.agent.c}) is SAFE [start position]`, 'tell');
+
+  document.getElementById('kb-log').innerHTML='';
+  document.getElementById('inference-log').innerHTML='';
+  document.getElementById('step-btn').disabled=false;
+  document.getElementById('auto-btn').disabled=false;
+
+  percieveAndUpdate();
+  renderGrid();
+  updateMetrics();
+  updateKBDisplay();
+  setStatus('ok','Game initialized. Agent at ('+G.agent.r+','+G.agent.c+'). Click STEP to move.');
+  document.getElementById('overlay').className='';
+}
+
+// HELPERS
+function key(r,c){ return r+','+c; }
+function neighbors(r,c){
+  return [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([nr,nc])=>nr>=0&&nr<G.rows&&nc>=0&&nc<G.cols);
+}
+function cellAt(r,c){ return G.cells[r][c]; }
+
+// PERCEPT & TELL KB
+function percieveAndUpdate(){
+  if(!G.alive) return;
+  let r=G.agent.r, c=G.agent.c;
+  let cell = cellAt(r,c);
+  let k = key(r,c);
+
+  // Mark visited & safe
+  KB.visitedSet.add(k);
+  KB.safeSet.add(k);
+
+  // Percepts at current cell
+  let percepts = [];
+  if(cell.breeze){ KB.breezeSet.add(k); percepts.push('BREEZE'); }
+  if(cell.stench){ KB.stenchSet.add(k); percepts.push('STENCH'); }
+  if(cell.hasGold){ percepts.push('GLITTER'); }
+
+  // TELL KB: biconditional rules for breeze and stench
+  let nbrs = neighbors(r,c);
+  if(cell.breeze){
+    // B_r,c <=> P_n1 | P_n2 | ...
+    let clause = nbrs.map(([nr,nc])=>`P_${nr}_${nc}`);
+    addClause(clause); // at least one neighbor has pit
+    tellKB(`TELL: B_(${r},${c}) ⇔ ${nbrs.map(([nr,nc])=>`P(${nr},${nc})`).join(' ∨ ')}`, 'tell');
+  } else {
+    // No breeze => no pits in all neighbors
+    nbrs.forEach(([nr,nc])=>{
+      addUnitClause(`¬P_${nr}_${nc}`);
+      tellKB(`TELL: ¬B_(${r},${c}) ⇒ ¬P(${nr},${nc})`, 'tell');
+      if(!KB.visitedSet.has(key(nr,nc))){
+        KB.safeSet.add(key(nr,nc));
+        tellKB(`INFER: Cell (${nr},${nc}) is SAFE [no adjacent breeze]`, 'infer');
+      }
+    });
+  }
+  if(cell.stench){
+    let clause = nbrs.map(([nr,nc])=>`W_${nr}_${nc}`);
+    addClause(clause);
+    tellKB(`TELL: S_(${r},${c}) ⇔ ${nbrs.map(([nr,nc])=>`W(${nr},${nc})`).join(' ∨ ')}`, 'tell');
+  } else {
+    nbrs.forEach(([nr,nc])=>{
+      addUnitClause(`¬W_${nr}_${nc}`);
+      tellKB(`TELL: ¬S_(${r},${c}) ⇒ ¬W(${nr},${nc})`, 'tell');
+    });
+  }
+
+  // ASK KB via resolution for each unvisited neighbor
+  nbrs.forEach(([nr,nc])=>{
+    if(!KB.visitedSet.has(key(nr,nc))){
+      let safe = askKB_safe(nr,nc);
+      if(safe) KB.safeSet.add(key(nr,nc));
+    }
+  });
+
+  propagateKnowledge();
+}
+// CNF & RESOLUTION REFUTATION
+
+function addClause(literals){ KB.clauses.push([...literals]); }
+function addUnitClause(lit){ KB.clauses.push([lit]); }
+
+// Negate a literal
+function negateLit(l){ return l.startsWith('¬') ? l.slice(1) : '¬'+l; }
+
+// Check if two clauses resolve
+function resolve(c1, c2){
+  for(let lit of c1){
+    let neg = negateLit(lit);
+    if(c2.includes(neg)){
+      let resolvent = [
+        ...c1.filter(l=>l!==lit),
+        ...c2.filter(l=>l!==neg)
+      ];
+      // Remove duplicates & tautologies
+      resolvent = [...new Set(resolvent)];
+      let taut = resolvent.some(l=>resolvent.includes(negateLit(l)));
+      if(!taut) return resolvent;
+    }
+  }
+  return null;
+}
+
+// Resolution Refutation: prove ¬P_r_c ∧ ¬W_r_c
+function askKB_safe(r,c){
+  KB.inferenceSteps++;
+  let pitLit = `P_${r}_${c}`;
+  let wumpLit = `W_${r}_${c}`;
+
+  let safeFromPit = refute(pitLit);
+  let safeFromWump = refute(wumpLit);
+
+  if(safeFromPit && safeFromWump){
+    logInference(`ASK (${r},${c}): PROVED ¬P∧¬W → SAFE ✓`, 'safe');
+    tellKB(`ASK: Cell (${r},${c}) proven SAFE via resolution`, 'infer');
+    return true;
+  }
+  logInference(`ASK (${r},${c}): Cannot prove safe → UNKNOWN`, 'unknown');
+  return false;
+}
+
+// Try to derive a contradiction by adding the negation of goal
+function refute(literal){
+  // We want to prove ¬literal is entailed
+  // Add literal as hypothesis and look for empty clause
+  let negGoal = literal; // adding literal to KB should produce contradiction if ¬literal is entailed
+  let clauses = KB.clauses.map(c=>[...c]);
+  clauses.push([negGoal]);
+
+  KB.inferenceSteps++;
+  let newClauses = [];
+  let maxIter = 200;
+  let iter = 0;
+
+  // BFS Resolution
+  while(iter++ < maxIter){
+    let found = false;
+    for(let i=0;i<clauses.length;i++){
+      for(let j=i+1;j<clauses.length;j++){
+        let res = resolve(clauses[i], clauses[j]);
+        if(res !== null){
+          KB.inferenceSteps++;
+          if(res.length === 0){
+            logInference(`  Resolution: [] (empty clause) → contradiction! Proves ¬${literal}`, 'resolve');
+            return true; // empty clause = contradiction = literal is unsatisfiable given KB
+          }
+          let resStr = JSON.stringify(res);
+          if(!newClauses.some(nc=>JSON.stringify(nc)===resStr) &&
+             !clauses.some(nc=>JSON.stringify(nc)===resStr)){
+            newClauses.push(res);
+            found = true;
+          }
+        }
+      }
+    }
+    if(!found) break;
+    clauses = clauses.concat(newClauses);
+    newClauses = [];
+  }
+  return false;
+}
+
+// Propagate: if a literal appears as unit clause, mark confirmed
+function propagateKnowledge(){
+  KB.clauses.forEach(c=>{
+    if(c.length===1){
+      let l = c[0];
+      let m = l.match(/^(¬?)([PW])_(\d+)_(\d+)$/);
+      if(m){
+        let neg=m[1]==='¬', type=m[2], r=parseInt(m[3]), cc=parseInt(m[4]);
+        if(type==='P' && !neg){ KB.pitSet.add(key(r,cc)); tellKB(`CONFIRMED: PIT at (${r},${cc})`, 'danger'); }
+        if(type==='W' && !neg){ KB.wumpusCell = key(r,cc); tellKB(`CONFIRMED: WUMPUS at (${r},${cc})`, 'danger'); }
+        if(type==='P' && neg){ /* safe from pit */ }
+      }
+    }
+  });
+}
+// AGENT STEP (BFS pathfinding to safe unvisited)
+function agentStep(){
+  if(!G.gameActive || !G.alive) return;
+
+  // Check gold
+  let cell = cellAt(G.agent.r, G.agent.c);
+  if(cell.hasGold && !G.hasGold){
+    G.hasGold = true; G.score += 1000;
+    tellKB(`PERCEPT: GLITTER at (${G.agent.r},${G.agent.c}) — Gold collected! +1000`, 'win');
+    updateMetrics();
+    showOverlay(true, `Score: ${G.score}`);
+    G.gameActive = false;
+    clearAuto();
+    renderGrid();
+    return;
+  }
+
+  // Find best next cell: safe & unvisited first
+  let target = findNextTarget();
+  if(!target){
+    // No safe unvisited cells; game stuck
+    setStatus('warn','No safe moves found. Agent is stuck.');
+    tellKB('AGENT: No provably safe unvisited cells reachable. Halting.', 'danger');
+    G.gameActive = false; clearAuto();
+    return;
+  }
+
+  moveTo(target.r, target.c);
+}
+
+function findNextTarget(){
+  // BFS from agent position through safe cells to find nearest unvisited safe cell
+  let start = {r:G.agent.r, c:G.agent.c};
+  let queue = [start];
+  let visited = new Set([key(start.r,start.c)]);
+  let parent = {};
+
+  while(queue.length){
+    let cur = queue.shift();
+    let nbrs = neighbors(cur.r,cur.c);
+    for(let [nr,nc] of nbrs){
+      let nk = key(nr,nc);
+      if(visited.has(nk)) continue;
+      // Only move through safe cells
+      if(!KB.safeSet.has(nk)) continue;
+      visited.add(nk);
+      parent[nk] = cur;
+      if(!KB.visitedSet.has(nk)){
+        // Reconstruct path and return first step
+        let path = []; let tmp = {r:nr,c:nc};
+        while(parent[key(tmp.r,tmp.c)]){
+          path.unshift(tmp);
+          tmp = parent[key(tmp.r,tmp.c)];
+        }
+        return path[0] || {r:nr,c:nc};
+      }
+      queue.push({r:nr,c:nc});
+    }
+  }
+  return null;
+}
+
+function moveTo(r,c){
+  G.agent.r = r; G.agent.c = c;
+  G.moves++; G.score -= 1; // -1 per move
+
+  let cell = cellAt(r,c);
+  if(cell.hasPit){
+    G.alive = false; G.score -= 1000; G.gameActive = false;
+    clearAuto();
+    tellKB(`DEATH: Agent fell into PIT at (${r},${c})`, 'danger');
+    setStatus('dead',`Agent fell into a pit at (${r},${c})! Game over.`);
+    showOverlay(false, `Fell into a pit at (${r},${c}). Score: ${G.score}`);
+    renderGrid();
+    updateMetrics();
+    return;
+  }
+  if(cell.hasWumpus){
+    G.alive = false; G.score -= 1000; G.gameActive = false;
+    clearAuto();
+    tellKB(`DEATH: Agent eaten by WUMPUS at (${r},${c})`, 'danger');
+    setStatus('dead',`Agent was eaten by the Wumpus at (${r},${c})! Game over.`);
+    showOverlay(false, `Eaten by Wumpus at (${r},${c}). Score: ${G.score}`);
+    renderGrid();
+    updateMetrics();
+    return;
+  }
+
+  percieveAndUpdate();
+  renderGrid();
+  updateMetrics();
+  updateKBDisplay();
+  setStatus('ok',`Moved to (${r},${c}). Inference steps: ${KB.inferenceSteps}`);
+}
+
+// RENDER GRID
+
+function renderGrid(){
+  let gc = document.getElementById('grid-container');
+  gc.style.gridTemplateColumns = `repeat(${G.cols}, 1fr)`;
+  gc.innerHTML = '';
+
+  for(let r=0;r<G.rows;r++){
+    for(let c=0;c<G.cols;c++){
+      let cell = cellAt(r,c);
+      let k = key(r,c);
+      let isAgent = G.agent.r===r && G.agent.c===c;
+      let isVisited = KB.visitedSet.has(k);
+      let isSafe = KB.safeSet.has(k);
+      let isPitConfirmed = KB.pitSet.has(k);
+      let isWumpusConfirmed = KB.wumpusCell===k;
+      let isStart = r===G.rows-1 && c===0;
+
+      let cls = 'cell ';
+      if(isAgent) cls += 'agent-here';
+      else if(isPitConfirmed || isWumpusConfirmed) cls += 'danger';
+      else if(isSafe && !isVisited) cls += 'safe';
+      else if(isVisited) cls += 'visited';
+      else cls += 'unknown';
+      if(isStart && !isAgent) cls += ' start-cell';
+
+      let div = document.createElement('div');
+      div.className = cls;
+
+      // Label
+      div.innerHTML = `<span class="cell-label">(${r},${c})</span>`;
+
+      // Icons
+      let icons = '';
+      if(isAgent) icons += '🤖';
+      if(!G.alive && cell.hasPit && isAgent) icons = '💥';
+      if(!G.alive && cell.hasWumpus && isAgent) icons = '💀';
+      // Show confirmed hazards
+      if(isPitConfirmed) icons += '🕳';
+      if(isWumpusConfirmed) icons += '👹';
+      // Show gold if known safe
+      if(cell.hasGold && isVisited) icons += '🏆';
+      // Show dead wumpus (always reveal after game over)
+      if(!G.gameActive && cell.hasWumpus && !isWumpusConfirmed) icons += '👹';
+      if(!G.gameActive && cell.hasPit && !isPitConfirmed) icons += '🕳';
+      if(!G.gameActive && cell.hasGold && !isVisited) icons += '🏆';
+
+      // Safe marker
+      if(isSafe && !isVisited && !isPitConfirmed && !isWumpusConfirmed) icons += '✓';
+
+      div.innerHTML += `<div class="cell-icons">${icons}</div>`;
+
+      // Percept indicators on visited cells
+      if(isVisited){
+        let p = [];
+        if(cell.breeze) p.push('💨');
+        if(cell.stench) p.push('💀');
+        if(p.length) div.innerHTML += `<div class="cell-percepts">${p.join('')}</div>`;
+      }
+
+      gc.appendChild(div);
+    }
+  }
+}
+
+
+// METRICS & DISPLAY
+
+function updateMetrics(){
+  document.getElementById('m-infer').textContent = KB.inferenceSteps;
+  document.getElementById('m-visited').textContent = KB.visitedSet.size;
+  document.getElementById('m-safe').textContent = KB.safeSet.size;
+  document.getElementById('m-moves').textContent = G.moves;
+  document.getElementById('m-pos').textContent = `(${G.agent.r}, ${G.agent.c})`;
+  document.getElementById('m-score').textContent = G.score;
+
+  // Percepts
+  let pc = document.getElementById('m-percepts');
+  let cell = cellAt(G.agent.r, G.agent.c);
+  let tags = [];
+  if(cell.breeze) tags.push('<span class="tag tag-breeze">BREEZE</span>');
+  if(cell.stench) tags.push('<span class="tag tag-stench">STENCH</span>');
+  if(cell.hasGold) tags.push('<span class="tag tag-glitter">GLITTER</span>');
+  if(!tags.length) tags.push('<span class="tag tag-none">NONE</span>');
+  pc.innerHTML = tags.join('');
+}
+
+function updateKBDisplay(){
+  // Safe list
+  document.getElementById('kb-safe-list').textContent =
+    KB.safeSet.size ? [...KB.safeSet].map(k=>`(${k})`).join(' ') : '—';
+  document.getElementById('kb-pit-list').textContent =
+    KB.pitSet.size ? [...KB.pitSet].map(k=>`(${k})`).join(' ') : '—';
+  document.getElementById('kb-wumpus-list').textContent =
+    KB.wumpusCell ? `(${KB.wumpusCell})` : '—';
+
+  // CNF clauses (show last 20)
+  let display = document.getElementById('cnf-display');
+  let last = KB.clauses.slice(-20);
+  display.innerHTML = last.map(c=>
+    `<div class="cnf-clause">{${c.join(' ∨ ')}}</div>`
+  ).join('');
+  display.scrollTop = display.scrollHeight;
+}
+
+function tellKB(msg, type='tell'){
+  let log = document.getElementById('kb-log');
+  let cls = type==='tell'?'log-tell':type==='infer'?'log-infer':type==='danger'?'log-danger':type==='win'?'log-win':'log-ask';
+  let prefix = type==='tell'?'TELL':type==='infer'?'INFER':type==='danger'?'WARN':type==='win'?'WIN':'ASK';
+  log.innerHTML += `<div class="log-entry ${cls}">[${prefix}] ${msg}</div>`;
+  log.scrollTop = log.scrollHeight;
+}
+
+function logInference(msg, type='unknown'){
+  let log = document.getElementById('inference-log');
+  let col = type==='safe'?'var(--safe)':type==='resolve'?'var(--accent)':'var(--dim)';
+  log.innerHTML += `<div style="color:${col};padding:1px 0">${msg}</div>`;
+  log.scrollTop = log.scrollHeight;
+}
+
+function setStatus(type, msg){
+  let dot = document.getElementById('status-dot');
+  dot.className = 'status-dot '+type;
+  document.getElementById('status-text').textContent = msg;
+}
+
+// AUTO-PLAY
+
+function toggleAuto(){
+  if(autoRunning) clearAuto();
+  else startAuto();
+}
+function startAuto(){
+  autoRunning = true;
+  document.getElementById('auto-btn').textContent = 'STOP';
+  document.getElementById('auto-btn').style.color='var(--danger)';
+  document.getElementById('auto-btn').style.borderColor='var(--danger)';
+  let speed = parseInt(document.getElementById('speed-range').value);
+  let delay = Math.max(100, 1100 - speed*100);
+  autoInterval = setInterval(()=>{
+    if(!G.gameActive){ clearAuto(); return; }
+    agentStep();
+  }, delay);
+}
+function clearAuto(){
+  autoRunning = false;
+  if(autoInterval){ clearInterval(autoInterval); autoInterval=null; }
+  let btn = document.getElementById('auto-btn');
+  btn.textContent='AUTO';
+  btn.style.color='#888';
+  btn.style.borderColor='#444';
+}
+
+// OVERLAY
+
+function showOverlay(win, msg){
+  let o = document.getElementById('overlay');
+  o.className = 'show '+(win?'win':'lose');
+  document.getElementById('overlay-title').textContent = win?'🏆 GOLD FOUND!':'💀 GAME OVER';
+  document.getElementById('overlay-msg').textContent = msg;
+}
+function closeOverlay(){
+  document.getElementById('overlay').className='';
+  initGame();
+}
+// EVENT LISTENERS
+
+document.getElementById('pit-density').addEventListener('input',function(){
+  document.getElementById('pit-val').textContent = this.value+'%';
+});
+document.getElementById('speed-range').addEventListener('input',function(){
+  document.getElementById('speed-val').textContent = this.value;
+  if(autoRunning){ clearAuto(); startAuto(); }
+});
+
+// Start with a default game
+window.onload = () => initGame();
+</script>
+</body>
+</html>
